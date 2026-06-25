@@ -9,6 +9,7 @@ from .parsing import parse_log_with_acceptance
 from .plotting import (
     DEFAULT_PLOTS,
     plot_conditioned_comparison,
+    plot_exchange_flux,
     plot_exchange_probability_by_walker,
     plot_lag_conditioned_comparison,
 )
@@ -46,6 +47,15 @@ def build_parser() -> argparse.ArgumentParser:
         help="min attempts before a (walker, window) acceptance cell is shown "
         "(default: 10)",
     )
+    parser.add_argument(
+        "--exchange-interval", type=float, default=1.0,
+        help="time between exchange attempts; rate constants are reported per "
+        "this unit (default: 1.0, i.e. per attempt)",
+    )
+    parser.add_argument(
+        "--time-unit", default="attempt",
+        help="label for the exchange interval, e.g. ps (default: attempt)",
+    )
     return parser
 
 
@@ -69,6 +79,12 @@ def main(argv: list[str] | None = None) -> None:
     path = plot_exchange_probability_by_walker(
         traj, accept, args.outdir, prefix=args.prefix, label=args.label,
         min_attempts=args.min_attempts,
+    )
+    print("WROTE", path)
+
+    path = plot_exchange_flux(
+        traj, args.outdir, prefix=args.prefix, label=args.label,
+        exchange_interval=args.exchange_interval, time_unit=args.time_unit,
     )
     print("WROTE", path)
 

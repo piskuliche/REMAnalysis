@@ -309,6 +309,56 @@ def plot_exchange_probability_by_walker(
     return path
 
 
+def plot_exchange_flux(
+    traj: np.ndarray,
+    outdir: Path,
+    prefix: str = "walker",
+    label: str = "",
+    exchange_interval: float = 1.0,
+    time_unit: str = "attempt",
+) -> Path:
+    """Per-window exchange rate constants and gross crossing flux.
+
+    Top panel: first-order rate constants ``k_up``/``k_down`` for leaving each
+    window. Bottom panel: gross walker-crossing flux at each boundary, which
+    dips at diffusion bottlenecks. Net flux is omitted because walker
+    conservation forces it to zero at every boundary.
+    """
+    fr = analysis.exchange_flux(traj, exchange_interval=exchange_interval)
+    nw = analysis.n_windows(traj)
+    windows = np.arange(1, nw + 1)
+    rate_unit = "attempt" if exchange_interval == 1.0 else time_unit
+
+    fig, (ax_k, ax_j) = plt.subplots(
+        2, 1, figsize=(9, 8), sharex=True, constrained_layout=True
+    )
+
+    ax_k.plot(windows, fr.k_up, "o-", color="tab:blue", lw=1.5, ms=4, label="$k_{up}$ (i→i+1)")
+    ax_k.plot(windows, fr.k_down, "s-", color="tab:red", lw=1.5, ms=4, label="$k_{down}$ (i→i-1)")
+    ax_k.set_title(_title(label, "Exchange Rate Constants and Flux"))
+    ax_k.set_ylabel(f"rate constant (1/{rate_unit})")
+    ax_k.set_ylim(bottom=0)
+    ax_k.grid(alpha=0.2)
+    ax_k.legend(frameon=False, fontsize=9)
+
+    ax_j.bar(fr.boundaries + 0.5, fr.gross_flux, width=0.9, color="tab:purple", alpha=0.8)
+    ax_j.set_ylabel(f"gross crossings / {rate_unit}")
+    ax_j.set_xlabel("Lambda Window")
+    ax_j.set_xticks(np.arange(1, nw + 1, 2))
+    ax_j.grid(axis="y", alpha=0.2)
+
+    path = outdir / f"{prefix}_exchange_flux.png"
+    fig.savefig(path, dpi=200)
+    plt.close(fig)
+    bottleneck = int(fr.boundaries[np.argmin(fr.gross_flux)])
+    print(
+        f"flux bottleneck at boundary {bottleneck}-{bottleneck + 1} "
+        f"(gross {fr.gross_flux.min():.4f}/{rate_unit}); "
+        f"net |flux| max {np.abs(fr.net_flux).max():.2e}"
+    )
+    return path
+
+
 #: Plot functions that take only the standard ``(traj, outdir, prefix, label)``
 #: signature, used by the CLI to render the full default set.
 DEFAULT_PLOTS = (

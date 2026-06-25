@@ -6,7 +6,8 @@ Given one remlog, it replays the accepted swaps into per-walker position
 trajectories and renders a set of diffusion diagnostics: mean-squared
 displacement, a position heatmap, example traces, end-to-end round trips,
 occupancy profiles and ridgelines, conditioned/lag-conditioned occupancy
-comparisons, and the conditional exchange-acceptance per walker and window.
+comparisons, the conditional exchange-acceptance per walker and window, and the
+per-window exchange rate constants and walker flux.
 
 ## Install
 
@@ -41,6 +42,18 @@ walker × window heatmap, with a lower panel of the pooled per-window acceptance
 acceptance is governed by the window alone (the stationary, well-mixed case);
 horizontal structure or a large spread flags walker-dependent acceptance, and
 greyed corners mark windows a walker rarely reached.
+
+### Exchange rate constants and flux
+
+`..._exchange_flux.png` reports nearest-neighbor first-order rate constants
+`k_up`/`k_down` for leaving each window (`transitions / residence time`) and the
+gross walker-crossing flux at each boundary, which dips at diffusion
+bottlenecks. By default rates are per exchange attempt; pass
+`--exchange-interval` (with `--time-unit`, e.g. `--exchange-interval 2
+--time-unit ps`) to report physical rates. Net flux is not plotted: because the
+walkers form a permutation of the windows at every step, the net current across
+every boundary is identically zero (a useful consistency check, surfaced in the
+console output).
 
 ## Movie
 
