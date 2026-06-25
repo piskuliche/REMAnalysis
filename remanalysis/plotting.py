@@ -417,6 +417,103 @@ def plot_replica_flow(
     return path
 
 
+def plot_convergence(
+    traj: np.ndarray,
+    outdir: Path,
+    prefix: str = "walker",
+    label: str = "",
+    n_blocks: int = 2,
+    exchange_interval: float = 1.0,
+    time_unit: str = "attempt",
+) -> Path:
+    """Stationarity check: per-block f(λ) overlay and cumulative round trips.
+
+    If the per-block ``f(λ)`` curves overlap and the cumulative round-trip count
+    grows at a constant slope, the run is converged.
+    """
+    blocks = analysis.block_replica_flow(
+        traj, n_blocks=n_blocks, exchange_interval=exchange_interval
+    )
+    nw = analysis.n_windows(traj)
+    windows = np.arange(1, nw + 1)
+    rate_unit = "attempt" if exchange_interval == 1.0 else time_unit
+
+    fig, (ax_f, ax_c) = plt.subplots(
+        2, 1, figsize=(9, 8), constrained_layout=True
+    )
+
+    cmap = plt.get_cmap("viridis", n_blocks)
+    for i, bf in enumerate(blocks):
+        ax_f.plot(
+            windows, bf.f_up, "o-", ms=3, lw=1.4, color=cmap(i),
+            label=f"block {i + 1} ({bf.round_trip_rate:.1e}/{rate_unit})",
+        )
+    ax_f.plot([1, nw], [1, 0], color="gray", ls="--", lw=1, label="ideal")
+    ax_f.set_title(_title(label, f"Convergence ({n_blocks} blocks)"))
+    ax_f.set_xlabel("Lambda Window")
+    ax_f.set_ylabel("fraction moving up  f(λ)")
+    ax_f.set_ylim(-0.02, 1.02)
+    ax_f.set_xticks(np.arange(1, nw + 1, 2))
+    ax_f.grid(alpha=0.2)
+    ax_f.legend(frameon=False, fontsize=8)
+
+    events = analysis.cumulative_round_trips(traj)
+    n_steps = traj.shape[0] - 1
+    if len(events):
+        times = np.concatenate(([0], events, [n_steps])) * exchange_interval
+        counts = np.concatenate(([0], np.arange(1, len(events) + 1), [len(events)]))
+        ax_c.step(times, counts, where="post", color="tab:blue", lw=1.5)
+    ideal = (np.array([0, n_steps]) * exchange_interval, [0, len(events)])
+    ax_c.plot(*ideal, color="gray", ls="--", lw=1, label="constant rate")
+    ax_c.set_xlabel(f"Exchange Attempt ({rate_unit})" if exchange_interval != 1.0 else "Exchange Attempt")
+    ax_c.set_ylabel("cumulative traversals\n(all walkers)")
+    ax_c.grid(alpha=0.2)
+    ax_c.legend(frameon=False, fontsize=9)
+
+    path = outdir / f"{prefix}_convergence.png"
+    fig.savefig(path, dpi=200)
+    plt.close(fig)
+    rates = [b.round_trip_rate for b in blocks]
+    print(
+        f"per-block round-trip rate ({rate_unit}): "
+        + ", ".join(f"{r:.2e}" for r in rates)
+    )
+    return path
+
+
+def plot_roundtrip_time_distribution(
+    traj: np.ndarray,
+    outdir: Path,
+    prefix: str = "walker",
+    label: str = "",
+    exchange_interval: float = 1.0,
+    time_unit: str = "attempt",
+) -> Path:
+    """Distribution of endpoint-to-endpoint traversal times."""
+    durations = analysis.traversal_times(traj) * exchange_interval
+    rate_unit = "attempt" if exchange_interval == 1.0 else time_unit
+
+    fig, ax = plt.subplots(figsize=(8, 5), constrained_layout=True)
+    if len(durations):
+        ax.hist(durations, bins=min(40, max(5, len(durations))), color="teal", alpha=0.8)
+        mean, median = float(np.mean(durations)), float(np.median(durations))
+        ax.axvline(mean, color="tab:red", lw=2, label=f"mean {mean:.0f}")
+        ax.axvline(median, color="black", lw=1.5, ls="--", label=f"median {median:.0f}")
+        ax.legend(frameon=False, fontsize=9)
+    else:
+        ax.text(0.5, 0.5, "no completed traversals", ha="center", va="center",
+                transform=ax.transAxes)
+    ax.set_title(_title(label, f"Traversal Time Distribution (n={len(durations)})"))
+    ax.set_xlabel(f"traversal time ({rate_unit}s)")
+    ax.set_ylabel("count")
+    ax.grid(alpha=0.2)
+
+    path = outdir / f"{prefix}_roundtrip_time_distribution.png"
+    fig.savefig(path, dpi=200)
+    plt.close(fig)
+    return path
+
+
 #: Plot functions that take only the standard ``(traj, outdir, prefix, label)``
 #: signature, used by the CLI to render the full default set.
 DEFAULT_PLOTS = (

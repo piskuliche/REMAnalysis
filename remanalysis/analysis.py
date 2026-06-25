@@ -106,6 +106,65 @@ def roundtrips_by_window(traj: np.ndarray) -> np.ndarray:
     return np.array([roundtrip_count(traj[:, w], nw) for w in range(nw)])
 
 
+def roundtrip_event_times(pos: np.ndarray, total_windows: int) -> list[int]:
+    """Times at which a walker completes an endpoint-to-endpoint traversal.
+
+    Each returned time marks reaching one endpoint after last leaving the other
+    (the events counted by :func:`roundtrip_count`). Gaps between consecutive
+    events are traversal times; a full round trip spans two of them.
+    """
+    state = "mid"
+    times: list[int] = []
+    for t, p in enumerate(pos):
+        if state in ("mid", "high") and p == 1:
+            if state == "high":
+                times.append(t)
+            state = "low"
+        elif state in ("mid", "low") and p == total_windows:
+            if state == "low":
+                times.append(t)
+            state = "high"
+    return times
+
+
+def traversal_times(traj: np.ndarray) -> np.ndarray:
+    """Endpoint-to-endpoint traversal durations pooled over all walkers."""
+    nw = n_windows(traj)
+    durations: list[int] = []
+    for k in range(nw):
+        events = roundtrip_event_times(traj[:, k], nw)
+        durations.extend(np.diff(events).tolist())
+    return np.asarray(durations, dtype=float)
+
+
+def cumulative_round_trips(traj: np.ndarray) -> np.ndarray:
+    """Sorted traversal-completion times pooled over walkers.
+
+    The cumulative round-trip count over time is ``arange(1, len + 1)`` against
+    these times; a roughly constant slope indicates steady-state flow.
+    """
+    nw = n_windows(traj)
+    times: list[int] = []
+    for k in range(nw):
+        times.extend(roundtrip_event_times(traj[:, k], nw))
+    return np.sort(np.asarray(times, dtype=int))
+
+
+def block_replica_flow(
+    traj: np.ndarray, n_blocks: int = 2, exchange_interval: float = 1.0
+) -> list[ReplicaFlow]:
+    """Replica-flow analysis on contiguous trajectory blocks.
+
+    Comparing ``f_up`` and round-trip rate across blocks is a stationarity
+    check: overlapping curves indicate the run is converged. Direction labels
+    reset at each block boundary, so early frames in a block are unlabeled.
+    """
+    return [
+        replica_flow(block, exchange_interval=exchange_interval)
+        for block in np.array_split(traj, n_blocks, axis=0)
+    ]
+
+
 def occupancy_probabilities(traj: np.ndarray) -> np.ndarray:
     """Window-occupancy distribution for each starting window.
 

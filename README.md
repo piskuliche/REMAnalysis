@@ -8,7 +8,9 @@ displacement, a position heatmap, example traces, end-to-end round trips,
 occupancy profiles and ridgelines, conditioned/lag-conditioned occupancy
 comparisons, the conditional exchange-acceptance per walker and window, and the
 per-window exchange rate constants and walker flux, and a Trebst-Troyer
-replica-flow analysis with a suggested window-density reweighting.
+replica-flow analysis with a suggested window-density reweighting. It also
+writes a convergence check, a traversal-time distribution, and a machine-readable
+summary (JSON + per-window CSV).
 
 ## Install
 
@@ -66,6 +68,21 @@ local drop in `f` into a suggested relative window density (peaks where windows
 should be added, following feedback-optimized parallel tempering). The console
 prints the round-trip count/rate, labeled fraction, and mean up-current; pass
 `--exchange-interval`/`--time-unit` for physical rate units.
+
+### Convergence and traversal times
+
+`..._convergence.png` splits the run into `--blocks` contiguous blocks (default
+2) and overlays `f(λ)` per block alongside the cumulative traversal count;
+overlapping curves and a constant slope indicate a converged, steady-state run.
+`..._roundtrip_time_distribution.png` histograms the endpoint-to-endpoint
+traversal times (a full round trip is two traversals).
+
+### Summary export
+
+`..._summary.json` collects the headline metrics (acceptance, round trips/rate,
+traversal-time mean/median, replica-flow bottleneck, `f(λ)`, optimal density,
+rate constants) and `..._per_window.csv` tabulates the per-window quantities.
+NaN values (e.g. rate constants at the endpoints) become `null`/blank.
 
 ## Movie
 

@@ -9,11 +9,14 @@ from .parsing import parse_log_with_acceptance
 from .plotting import (
     DEFAULT_PLOTS,
     plot_conditioned_comparison,
+    plot_convergence,
     plot_exchange_flux,
     plot_exchange_probability_by_walker,
     plot_lag_conditioned_comparison,
     plot_replica_flow,
+    plot_roundtrip_time_distribution,
 )
+from .report import write_summary
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -57,6 +60,10 @@ def build_parser() -> argparse.ArgumentParser:
         "--time-unit", default="attempt",
         help="label for the exchange interval, e.g. ps (default: attempt)",
     )
+    parser.add_argument(
+        "--blocks", type=int, default=2,
+        help="number of blocks for the convergence check (default: 2)",
+    )
     return parser
 
 
@@ -94,6 +101,26 @@ def main(argv: list[str] | None = None) -> None:
         exchange_interval=args.exchange_interval, time_unit=args.time_unit,
     )
     print("WROTE", path)
+
+    path = plot_convergence(
+        traj, args.outdir, prefix=args.prefix, label=args.label,
+        n_blocks=args.blocks, exchange_interval=args.exchange_interval,
+        time_unit=args.time_unit,
+    )
+    print("WROTE", path)
+
+    path = plot_roundtrip_time_distribution(
+        traj, args.outdir, prefix=args.prefix, label=args.label,
+        exchange_interval=args.exchange_interval, time_unit=args.time_unit,
+    )
+    print("WROTE", path)
+
+    json_path, csv_path = write_summary(
+        traj, accept, args.outdir, prefix=args.prefix,
+        exchange_interval=args.exchange_interval,
+    )
+    print("WROTE", json_path)
+    print("WROTE", csv_path)
 
 
 if __name__ == "__main__":
