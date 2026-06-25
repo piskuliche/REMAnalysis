@@ -244,6 +244,71 @@ def plot_lag_conditioned_comparison(
     return path
 
 
+def plot_exchange_probability_by_walker(
+    traj: np.ndarray,
+    accept: np.ndarray,
+    outdir: Path,
+    prefix: str = "walker",
+    label: str = "",
+    min_attempts: int = 10,
+) -> Path:
+    """Heatmap of P(accept | walker, window), with a marginal/spread panel.
+
+    Cells with fewer than ``min_attempts`` attempts are greyed out as
+    under-sampled. Vertical stripes mean acceptance depends only on the window
+    (the stationary case); horizontal structure means walker identity matters.
+    """
+    prob, attempts, marginal = analysis.exchange_probability_by_walker(traj, accept)
+    nw = analysis.n_windows(traj)
+
+    display = np.where(attempts >= min_attempts, prob, np.nan)
+    undersampled = int(np.sum((attempts > 0) & (attempts < min_attempts)))
+    with np.errstate(invalid="ignore"):
+        spread = np.nanstd(display, axis=0)
+
+    fig, (ax, ax_m) = plt.subplots(
+        2, 1, figsize=(9, 9), height_ratios=[4, 1],
+        sharex=True, constrained_layout=True,
+    )
+
+    cmap = plt.get_cmap("viridis").copy()
+    cmap.set_bad("0.8")
+    im = ax.imshow(
+        display, aspect="auto", origin="lower", interpolation="nearest",
+        cmap=cmap, vmin=0, vmax=1,
+        extent=(0.5, nw + 0.5, 0.5, nw + 0.5),
+    )
+    ax.set_title(_title(label, "Exchange Acceptance by Walker and Window"))
+    ax.set_ylabel("Walker (starting window)")
+    ax.set_yticks(np.arange(1, nw + 1, 2))
+    cbar = fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
+    cbar.set_label("P(accept | walker, window)")
+
+    x = np.arange(1, nw + 1)
+    ax_m.plot(x, marginal, color="black", lw=2, label="P(accept | window)")
+    ax_m.set_ylim(0, 1)
+    ax_m.set_ylabel("P(accept | window)")
+    ax_m.set_xlabel("Lambda Window")
+    ax_m.set_xticks(np.arange(1, nw + 1, 2))
+    ax_m.grid(alpha=0.2)
+
+    ax_s = ax_m.twinx()
+    ax_s.plot(x, spread, color="tab:red", lw=1.5, ls="--", label="std across walkers")
+    ax_s.set_ylabel("std across walkers", color="tab:red")
+    ax_s.tick_params(axis="y", labelcolor="tab:red")
+    ax_s.set_ylim(bottom=0)
+
+    lines = ax_m.get_lines() + ax_s.get_lines()
+    ax_m.legend(lines, [ln.get_label() for ln in lines], frameon=False, fontsize=9)
+
+    path = outdir / f"{prefix}_exchange_probability_by_walker.png"
+    fig.savefig(path, dpi=200)
+    plt.close(fig)
+    if undersampled:
+        print(f"greyed {undersampled} cells with <{min_attempts} attempts")
+    return path
+
+
 #: Plot functions that take only the standard ``(traj, outdir, prefix, label)``
 #: signature, used by the CLI to render the full default set.
 DEFAULT_PLOTS = (

@@ -5,8 +5,8 @@ Walker-diffusion analysis for a single replica-exchange MD (REMD) exchange log.
 Given one remlog, it replays the accepted swaps into per-walker position
 trajectories and renders a set of diffusion diagnostics: mean-squared
 displacement, a position heatmap, example traces, end-to-end round trips,
-occupancy profiles and ridgelines, and conditioned/lag-conditioned occupancy
-comparisons.
+occupancy profiles and ridgelines, conditioned/lag-conditioned occupancy
+comparisons, and the conditional exchange-acceptance per walker and window.
 
 ## Install
 
@@ -30,6 +30,17 @@ Options:
 - `-l/--label` — title label, e.g. the system/leg name
 - `--start-window`, `--target-window` — windows used by the conditioned plots
   (defaults: 1 and 6)
+- `--min-attempts` — minimum attempts before a `(walker, window)` acceptance
+  cell is drawn; sparser cells are greyed as under-sampled (default: 10)
+
+### Exchange acceptance by walker
+
+`..._exchange_probability_by_walker.png` shows `P(accept | walker, window)` as a
+walker × window heatmap, with a lower panel of the pooled per-window acceptance
+`P(accept | window)` and the across-walker spread. Vertical stripes mean
+acceptance is governed by the window alone (the stationary, well-mixed case);
+horizontal structure or a large spread flags walker-dependent acceptance, and
+greyed corners mark windows a walker rarely reached.
 
 ## Movie
 

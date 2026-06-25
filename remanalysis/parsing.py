@@ -12,13 +12,13 @@ import numpy as np
 PAT_EXCHANGE = re.compile(r"^# exchange\s+(\d+)")
 
 # A per-replica row. Columns are, in order:
-#   replica  neighbor  temperature  energy  energy  tag  tag  success(T/F)  rng
-# The temperature is no longer pinned to a specific value so that logs run at
-# any temperature parse cleanly.
-PAT_ROW = re.compile(
-    r"^\s*(\d+)\s+(-?\d+)\s+[-0-9.]+\s+[-0-9.]+\s+[-0-9.]+"
-    r"\s+[-A-Za-z0-9.]+\s+[-A-Za-z0-9.]+\s+([TF])\s+([0-9.]+)"
-)
+#   replica  neighbor  Temp0  PotE(x_1)  PotE(x_2)  left_fe  right_fe  Success  rate
+# Amber writes these fixed-width, so adjacent numeric columns can run together
+# (e.g. "298.00-129690.32") and the fe columns may read "-Infinity". We only
+# need the replica, neighbor, and success flag, so match the two leading
+# integers and the standalone T/F that precedes the trailing success rate, and
+# skip over whatever lies between.
+PAT_ROW = re.compile(r"^\s*(\d+)\s+(-?\d+)\b.*\s([TF])\s+[-0-9.]+\s*$")
 
 
 def read_log_text(path: Path) -> str:
@@ -87,6 +87,37 @@ def build_trajectory(exchanges: list[list[tuple[int, int, bool]]]) -> np.ndarray
     return traj
 
 
+def build_acceptance(exchanges: list[list[tuple[int, int, bool]]]) -> np.ndarray:
+    """Per-window exchange-attempt outcomes, one row per exchange block.
+
+    Returns an ``(n_exchanges, n_windows)`` float array where entry ``[i, w]``
+    is ``1.0``/``0.0`` for an accepted/rejected attempt at window ``w + 1`` in
+    block ``i``, and ``nan`` when that window made no attempt (neighbor ``-1``).
+    Row ``i`` aligns with the pre-swap occupancy ``trajectory[i]``.
+    """
+    if not exchanges:
+        raise ValueError("no exchange blocks found in log")
+
+    n_windows = max(rep for block in exchanges for rep, _, _ in block)
+    accept = np.full((len(exchanges), n_windows), np.nan)
+    for i, block in enumerate(exchanges):
+        for rep, neigh, success in block:
+            if neigh != -1:
+                accept[i, rep - 1] = 1.0 if success else 0.0
+    return accept
+
+
 def parse_log(path: Path) -> np.ndarray:
     """Parse a single remlog file into a walker-position trajectory."""
     return build_trajectory(parse_exchanges(read_log_text(Path(path))))
+
+
+def parse_log_with_acceptance(path: Path) -> tuple[np.ndarray, np.ndarray]:
+    """Parse a remlog into ``(trajectory, acceptance)``.
+
+    ``trajectory`` has shape ``(n_exchanges + 1, n_windows)`` and ``acceptance``
+    has shape ``(n_exchanges, n_windows)``; ``acceptance[i]`` is aligned with the
+    pre-swap occupancy ``trajectory[i]``.
+    """
+    exchanges = parse_exchanges(read_log_text(Path(path)))
+    return build_trajectory(exchanges), build_acceptance(exchanges)

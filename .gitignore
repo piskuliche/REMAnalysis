@@ -5,11 +5,19 @@ build/
 dist/
 .eggs/
 
+# virtual environments
+.venv/
+venv/
+
 # generated figures and movies
 *.png
 *.mp4
 *.gif
 
-# logs
+# logs and data archives
 *.log
 *.log.tar.zst
+*.zip
+
+# local tooling config
+.claude/

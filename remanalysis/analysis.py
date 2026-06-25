@@ -75,6 +75,65 @@ def native_profile(traj: np.ndarray, start_window: int) -> np.ndarray:
     return counts / counts.sum()
 
 
+def exchange_probability_by_walker(
+    traj: np.ndarray, accept: np.ndarray
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Conditional exchange-acceptance per (walker, window).
+
+    For every exchange, each walker occupies one window and makes at most one
+    attempt; its outcome is credited to ``(walker, window)``. Marginalizing over
+    time gives ``P(accept | walker, window)``.
+
+    Parameters
+    ----------
+    traj
+        Trajectory of shape ``(n_exchanges + 1, n_windows)``.
+    accept
+        Acceptance array of shape ``(n_exchanges, n_windows)`` aligned with the
+        pre-swap occupancy ``traj[:-1]`` (see
+        :func:`remanalysis.parsing.build_acceptance`).
+
+    Returns
+    -------
+    prob
+        ``(n_walkers, n_windows)`` acceptance probability; ``nan`` where a walker
+        made no attempts in that window. Row ``k`` is the walker that started in
+        window ``k + 1``.
+    attempts
+        ``(n_walkers, n_windows)`` count of attempts behind each ``prob`` cell.
+    marginal
+        ``(n_windows,)`` window acceptance ``P(accept | window)`` pooled over
+        walkers (independent of identity).
+    """
+    nw = n_windows(traj)
+    traj_pre = traj[:-1]
+    n_steps = traj_pre.shape[0]
+    if accept.shape != (n_steps, nw):
+        raise ValueError(
+            f"accept shape {accept.shape} does not match trajectory {(n_steps, nw)}"
+        )
+
+    # walker_at[t, w] = index of the walker occupying window w+1 at time t.
+    walker_at = np.empty_like(traj_pre)
+    rows = np.arange(n_steps)[:, None]
+    walker_at[rows, traj_pre - 1] = np.arange(nw)[None, :]
+
+    mask = ~np.isnan(accept)
+    t_idx, w_idx = np.where(mask)
+    walker_idx = walker_at[t_idx, w_idx]
+
+    attempts = np.zeros((nw, nw))
+    accepted = np.zeros((nw, nw))
+    np.add.at(attempts, (walker_idx, w_idx), 1.0)
+    np.add.at(accepted, (walker_idx, w_idx), accept[t_idx, w_idx])
+
+    with np.errstate(invalid="ignore", divide="ignore"):
+        prob = np.where(attempts > 0, accepted / attempts, np.nan)
+        col_attempts = attempts.sum(axis=0)
+        marginal = np.where(col_attempts > 0, accepted.sum(axis=0) / col_attempts, np.nan)
+    return prob, attempts, marginal
+
+
 def conditioned_profile_after_hit(
     traj: np.ndarray,
     start_window: int,

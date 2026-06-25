@@ -5,10 +5,11 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from .parsing import parse_log
+from .parsing import parse_log_with_acceptance
 from .plotting import (
     DEFAULT_PLOTS,
     plot_conditioned_comparison,
+    plot_exchange_probability_by_walker,
     plot_lag_conditioned_comparison,
 )
 
@@ -40,6 +41,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--target-window", type=int, default=6,
         help="target window for conditioned-occupancy plots (default: 6)",
     )
+    parser.add_argument(
+        "--min-attempts", type=int, default=10,
+        help="min attempts before a (walker, window) acceptance cell is shown "
+        "(default: 10)",
+    )
     return parser
 
 
@@ -47,7 +53,7 @@ def main(argv: list[str] | None = None) -> None:
     args = build_parser().parse_args(argv)
     args.outdir.mkdir(parents=True, exist_ok=True)
 
-    traj = parse_log(args.log)
+    traj, accept = parse_log_with_acceptance(args.log)
     print(f"parsed {traj.shape[0] - 1} exchanges over {traj.shape[1]} windows")
 
     conditioned = {plot_conditioned_comparison, plot_lag_conditioned_comparison}
@@ -59,6 +65,12 @@ def main(argv: list[str] | None = None) -> None:
             )
         path = plot(traj, args.outdir, **kwargs)
         print("WROTE", path)
+
+    path = plot_exchange_probability_by_walker(
+        traj, accept, args.outdir, prefix=args.prefix, label=args.label,
+        min_attempts=args.min_attempts,
+    )
+    print("WROTE", path)
 
 
 if __name__ == "__main__":
