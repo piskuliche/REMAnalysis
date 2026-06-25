@@ -1,0 +1,258 @@
+"""Plots describing walker diffusion in a single REMD run.
+
+Each function takes one trajectory and writes a single PNG, returning its path.
+Figures use Matplotlib's non-interactive ``Agg`` backend so they render without
+a display.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
+
+from . import analysis  # noqa: E402
+
+
+def _title(label: str, text: str) -> str:
+    return f"{label}: {text}" if label else text
+
+
+def plot_msd_curves(
+    traj: np.ndarray, outdir: Path, prefix: str = "walker", label: str = ""
+) -> Path:
+    nw = analysis.n_windows(traj)
+    n_steps = traj.shape[0] - 1
+    times = np.arange(n_steps + 1)
+    msd = analysis.msd(traj)
+    windows = analysis.sample_windows(traj)
+
+    fig, ax = plt.subplots(figsize=(8, 5), constrained_layout=True)
+    cmap = plt.get_cmap("viridis", len(windows))
+    for idx, window in enumerate(windows):
+        ax.plot(times, msd[window - 1], color=cmap(idx), label=f"w{window}")
+    ax.plot(times, msd.mean(axis=0), color="black", lw=2, label="mean")
+    ax.set_title(_title(label, "Walker MSD"))
+    ax.set_xlabel("Exchange Attempt")
+    ax.set_ylabel("MSD (window$^2$)")
+    ax.legend(frameon=False, ncol=2)
+    ax.grid(alpha=0.2)
+
+    path = outdir / f"{prefix}_msd_curves.png"
+    fig.savefig(path, dpi=200)
+    plt.close(fig)
+    return path
+
+
+def plot_heatmap(
+    traj: np.ndarray, outdir: Path, prefix: str = "walker", label: str = ""
+) -> Path:
+    fig, ax = plt.subplots(figsize=(8, 6), constrained_layout=True)
+    im = ax.imshow(
+        traj.T, aspect="auto", origin="lower", interpolation="nearest", cmap="magma"
+    )
+    ax.set_title(_title(label, "Walker Position"))
+    ax.set_xlabel("Exchange Attempt")
+    ax.set_ylabel("Starting Window")
+    ax.set_yticks(np.arange(0, traj.shape[1], 2))
+    ax.set_yticklabels(np.arange(1, traj.shape[1] + 1, 2))
+    ax.set_xticks(np.linspace(0, traj.shape[0] - 1, 6, dtype=int))
+    cbar = fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
+    cbar.set_label("Current Window")
+
+    path = outdir / f"{prefix}_position_heatmap.png"
+    fig.savefig(path, dpi=200)
+    plt.close(fig)
+    return path
+
+
+def plot_traces(
+    traj: np.ndarray, outdir: Path, prefix: str = "walker", label: str = ""
+) -> Path:
+    windows = analysis.sample_windows(traj, n=3)
+    colors = ["tab:blue", "tab:orange", "tab:green"]
+    times = np.arange(traj.shape[0])
+
+    fig, axes = plt.subplots(
+        1, len(windows), figsize=(5 * len(windows), 4),
+        sharex=True, sharey=True, constrained_layout=True,
+    )
+    axes = np.atleast_1d(axes)
+    for ax, window, color in zip(axes, windows, colors):
+        ax.plot(times, traj[:, window - 1], color=color, lw=1.0)
+        ax.set_title(_title(label, f"walker from w{window}"))
+        ax.set_xlabel("Exchange Attempt")
+        ax.set_ylabel("Current Window")
+        ax.set_ylim(1, traj.shape[1])
+        ax.grid(alpha=0.2)
+
+    path = outdir / f"{prefix}_trace_examples.png"
+    fig.savefig(path, dpi=200)
+    plt.close(fig)
+    return path
+
+
+def plot_roundtrips(
+    traj: np.ndarray, outdir: Path, prefix: str = "walker", label: str = ""
+) -> Path:
+    nw = analysis.n_windows(traj)
+    rt = analysis.roundtrips_by_window(traj)
+
+    fig, ax = plt.subplots(figsize=(10, 5), constrained_layout=True)
+    ax.bar(np.arange(1, nw + 1), rt, color="tab:blue", alpha=0.8)
+    ax.set_title(_title(label, "End-to-End Round Trips per Starting Window"))
+    ax.set_xlabel("Starting Window")
+    ax.set_ylabel("Round Trips")
+    ax.grid(axis="y", alpha=0.2)
+
+    path = outdir / f"{prefix}_roundtrips_by_window.png"
+    fig.savefig(path, dpi=200)
+    plt.close(fig)
+    return path
+
+
+def plot_occupancy_profiles(
+    traj: np.ndarray, outdir: Path, prefix: str = "walker", label: str = ""
+) -> Path:
+    nw = analysis.n_windows(traj)
+    probs = analysis.occupancy_probabilities(traj)
+    windows = analysis.sample_windows(traj)
+    x = np.arange(1, nw + 1)
+
+    fig, ax = plt.subplots(figsize=(8, 5), constrained_layout=True)
+    cmap = plt.get_cmap("viridis", len(windows))
+    for idx, window in enumerate(windows):
+        ax.plot(x, probs[window - 1], lw=2, color=cmap(idx), label=f"start w{window}")
+    ax.set_title(_title(label, "Walker Occupancy Profiles"))
+    ax.set_xlabel("Current Window")
+    ax.set_ylabel("Occupancy Probability")
+    ax.set_xticks(np.arange(1, nw + 1, 2))
+    ax.grid(alpha=0.2)
+    ax.legend(frameon=False, fontsize=9)
+
+    path = outdir / f"{prefix}_occupancy_profiles.png"
+    fig.savefig(path, dpi=200)
+    plt.close(fig)
+    return path
+
+
+def plot_occupancy_ridgelines(
+    traj: np.ndarray, outdir: Path, prefix: str = "walker", label: str = ""
+) -> Path:
+    nw = analysis.n_windows(traj)
+    probs = analysis.occupancy_probabilities(traj)
+    x = np.arange(1, nw + 1)
+    scale = 18.0
+
+    fig, ax = plt.subplots(figsize=(8, 10), constrained_layout=True)
+    cmap = plt.get_cmap("plasma", probs.shape[0])
+    for i in range(probs.shape[0]):
+        baseline = i + 1
+        y = baseline + probs[i] * scale
+        ax.fill_between(x, baseline, y, color=cmap(i), alpha=0.45, linewidth=0)
+        ax.plot(x, y, color=cmap(i), lw=1)
+    ax.set_title(_title(label, "Occupancy Ridgelines"))
+    ax.set_xlabel("Current Window")
+    ax.set_ylabel("Starting Window")
+    ax.set_xticks(np.arange(1, nw + 1, 2))
+    ax.set_yticks(np.arange(1, nw + 1, 2))
+    ax.set_ylim(0.5, probs.shape[0] + 1 + probs.max() * scale)
+    ax.grid(alpha=0.15, axis="x")
+
+    path = outdir / f"{prefix}_occupancy_ridgelines.png"
+    fig.savefig(path, dpi=200)
+    plt.close(fig)
+    return path
+
+
+def plot_conditioned_comparison(
+    traj: np.ndarray,
+    outdir: Path,
+    prefix: str = "walker",
+    label: str = "",
+    start_window: int = 1,
+    target_window: int = 6,
+) -> Path:
+    nw = analysis.n_windows(traj)
+    x = np.arange(1, nw + 1)
+    cond, hit_time = analysis.conditioned_profile_after_hit(
+        traj, start_window=start_window, target_window=target_window
+    )
+    native = analysis.native_profile(traj, start_window=target_window)
+
+    fig, ax = plt.subplots(figsize=(8, 5), constrained_layout=True)
+    ax.plot(x, native, lw=2.5, color="tab:blue", label=f"native start w{target_window}")
+    ax.plot(
+        x, cond, lw=2.5, color="tab:red",
+        label=f"start w{start_window}, after first hit to w{target_window}",
+    )
+    ax.axvline(target_window, color="black", lw=1, alpha=0.35)
+    ax.set_title(_title(label, "Conditioned Occupancy Comparison"))
+    ax.set_xlabel("Current Window")
+    ax.set_ylabel("Occupancy Probability")
+    ax.set_xticks(np.arange(1, nw + 1, 2))
+    ax.grid(alpha=0.2)
+    ax.legend(frameon=False, fontsize=9)
+
+    path = outdir / f"{prefix}_conditioned_w{start_window}_to_w{target_window}.png"
+    fig.savefig(path, dpi=200)
+    plt.close(fig)
+    hit = "never" if hit_time is None else f"exchange {hit_time}"
+    print(f"first hit w{start_window}->w{target_window}: {hit}")
+    return path
+
+
+def plot_lag_conditioned_comparison(
+    traj: np.ndarray,
+    outdir: Path,
+    prefix: str = "walker",
+    label: str = "",
+    start_window: int = 1,
+    target_window: int = 6,
+    lags: tuple[int, ...] = (0, 50, 100, 500, 1000),
+) -> Path:
+    nw = analysis.n_windows(traj)
+    x = np.arange(1, nw + 1)
+    native = analysis.native_profile(traj, start_window=target_window)
+
+    fig, ax = plt.subplots(figsize=(8, 5), constrained_layout=True)
+    ax.plot(x, native, lw=3, color="black", label=f"native start w{target_window}")
+    cmap = plt.get_cmap("plasma", len(lags))
+    for idx, lag in enumerate(lags):
+        cond, _ = analysis.conditioned_profile_after_hit(
+            traj, start_window=start_window, target_window=target_window, lag=lag
+        )
+        ax.plot(
+            x, cond, lw=2, color=cmap(idx),
+            label=f"w{start_window} after first hit to w{target_window} +{lag}",
+        )
+    ax.axvline(target_window, color="gray", lw=1, alpha=0.4)
+    ax.set_title(_title(label, "Lag-Conditioned Comparison"))
+    ax.set_xlabel("Current Window")
+    ax.set_ylabel("Occupancy Probability")
+    ax.set_xticks(np.arange(1, nw + 1, 2))
+    ax.grid(alpha=0.2)
+    ax.legend(frameon=False, fontsize=8)
+
+    path = outdir / f"{prefix}_lag_conditioned_w{start_window}_to_w{target_window}.png"
+    fig.savefig(path, dpi=200)
+    plt.close(fig)
+    return path
+
+
+#: Plot functions that take only the standard ``(traj, outdir, prefix, label)``
+#: signature, used by the CLI to render the full default set.
+DEFAULT_PLOTS = (
+    plot_msd_curves,
+    plot_heatmap,
+    plot_traces,
+    plot_roundtrips,
+    plot_occupancy_profiles,
+    plot_occupancy_ridgelines,
+    plot_conditioned_comparison,
+    plot_lag_conditioned_comparison,
+)

@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.eggs/
+
+# generated figures
+*.png
+
+# logs
+*.log
+*.log.tar.zst

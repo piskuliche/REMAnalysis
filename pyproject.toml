@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "remanalysis"
+version = "0.1.0"
+description = "Walker-diffusion analysis for replica-exchange MD (REMD) logs"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.23",
+    "matplotlib>=3.6",
+]
+
+[project.scripts]
+rem-diffusion = "remanalysis.cli:main"
+
+[tool.setuptools]
+packages = ["remanalysis"]
