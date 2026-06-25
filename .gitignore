@@ -5,8 +5,10 @@ build/
 dist/
 .eggs/
 
-# generated figures
+# generated figures and movies
 *.png
+*.mp4
+*.gif
 
 # logs
 *.log

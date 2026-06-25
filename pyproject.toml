@@ -15,6 +15,7 @@ dependencies = [
 
 [project.scripts]
 rem-diffusion = "remanalysis.cli:main"
+rem-diffusion-movie = "remanalysis.movie_cli:main"
 
 [tool.setuptools]
 packages = ["remanalysis"]

@@ -31,6 +31,20 @@ Options:
 - `--start-window`, `--target-window` — windows used by the conditioned plots
   (defaults: 1 and 6)
 
+## Movie
+
+Animate a plot filling in exchange-by-exchange:
+
+```bash
+rem-diffusion-movie remd.log.tar.zst -o walker.mp4 --plot heatmap -l complex
+rem-diffusion-movie remd.log.tar.zst -o walker.gif --plot occupancy
+```
+
+The output format follows the suffix (`.mp4` needs ffmpeg; `.gif` uses the
+bundled Pillow writer, and is also used as an automatic fallback when ffmpeg is
+missing). `--frames` caps the frame count (the trajectory is subsampled to fit)
+and `--fps` sets playback speed.
+
 ## Library
 
 ```python
