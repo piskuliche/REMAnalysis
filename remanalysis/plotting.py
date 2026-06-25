@@ -359,6 +359,64 @@ def plot_exchange_flux(
     return path
 
 
+def plot_replica_flow(
+    traj: np.ndarray,
+    outdir: Path,
+    prefix: str = "walker",
+    label: str = "",
+    exchange_interval: float = 1.0,
+    time_unit: str = "attempt",
+) -> Path:
+    """Trebst-Troyer replica flow: up-fraction f(λ) and optimal window density.
+
+    Top panel: steady-state fraction of up-moving walkers per window against the
+    ideal linear profile; the largest gap to linearity is the bottleneck.
+    Bottom panel: the suggested relative window density (``~ sqrt`` of the local
+    f drop) — peaks mark where windows should be added.
+    """
+    rf = analysis.replica_flow(traj, exchange_interval=exchange_interval)
+    nw = analysis.n_windows(traj)
+    windows = np.arange(1, nw + 1)
+    rate_unit = "attempt" if exchange_interval == 1.0 else time_unit
+
+    fig, (ax_f, ax_d) = plt.subplots(
+        2, 1, figsize=(9, 8), sharex=True, constrained_layout=True
+    )
+
+    ax_f.plot([1, nw], [1, 0], color="gray", ls="--", lw=1, label="ideal (linear)")
+    ax_f.plot(windows, rf.f_up, "o-", color="tab:green", lw=1.5, ms=4, label="f(λ)")
+    ax_f.set_title(
+        _title(
+            label,
+            f"Replica Flow — {rf.round_trips} round trips "
+            f"({rf.round_trip_rate:.2e}/{rate_unit})",
+        )
+    )
+    ax_f.set_ylabel("fraction moving up  f(λ)")
+    ax_f.set_ylim(-0.02, 1.02)
+    ax_f.grid(alpha=0.2)
+    ax_f.legend(frameon=False, fontsize=9)
+
+    ax_d.bar(rf.boundaries + 0.5, rf.optimal_density, width=0.9, color="tab:orange", alpha=0.8)
+    ax_d.axhline(1.0, color="gray", ls="--", lw=1, label="uniform")
+    ax_d.set_ylabel("suggested relative\nwindow density")
+    ax_d.set_xlabel("Lambda Window")
+    ax_d.set_xticks(np.arange(1, nw + 1, 2))
+    ax_d.grid(axis="y", alpha=0.2)
+    ax_d.legend(frameon=False, fontsize=9)
+
+    path = outdir / f"{prefix}_replica_flow.png"
+    fig.savefig(path, dpi=200)
+    plt.close(fig)
+    bottleneck = int(rf.boundaries[np.argmax(rf.f_drop)])
+    print(
+        f"replica-flow bottleneck at boundary {bottleneck}-{bottleneck + 1} "
+        f"(f drop {rf.f_drop.max():.3f}); labeled fraction {rf.labeled_fraction:.2f}; "
+        f"mean up-current {rf.mean_current:.2e}/{rate_unit}"
+    )
+    return path
+
+
 #: Plot functions that take only the standard ``(traj, outdir, prefix, label)``
 #: signature, used by the CLI to render the full default set.
 DEFAULT_PLOTS = (

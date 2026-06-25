@@ -7,7 +7,8 @@ trajectories and renders a set of diffusion diagnostics: mean-squared
 displacement, a position heatmap, example traces, end-to-end round trips,
 occupancy profiles and ridgelines, conditioned/lag-conditioned occupancy
 comparisons, the conditional exchange-acceptance per walker and window, and the
-per-window exchange rate constants and walker flux.
+per-window exchange rate constants and walker flux, and a Trebst-Troyer
+replica-flow analysis with a suggested window-density reweighting.
 
 ## Install
 
@@ -54,6 +55,17 @@ bottlenecks. By default rates are per exchange attempt; pass
 walkers form a permutation of the windows at every step, the net current across
 every boundary is identically zero (a useful consistency check, surfaced in the
 console output).
+
+### Replica flow (Trebst-Troyer)
+
+`..._replica_flow.png` labels each walker by the last endpoint it touched and
+plots the steady-state fraction moving up, `f(λ)`, against the ideal linear
+profile — the largest gap to linearity is the diffusion bottleneck. Unlike the
+raw walker flux, the *labeled* current is nonzero; the bottom panel converts the
+local drop in `f` into a suggested relative window density (peaks where windows
+should be added, following feedback-optimized parallel tempering). The console
+prints the round-trip count/rate, labeled fraction, and mean up-current; pass
+`--exchange-interval`/`--time-unit` for physical rate units.
 
 ## Movie
 

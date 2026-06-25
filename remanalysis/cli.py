@@ -12,6 +12,7 @@ from .plotting import (
     plot_exchange_flux,
     plot_exchange_probability_by_walker,
     plot_lag_conditioned_comparison,
+    plot_replica_flow,
 )
 
 
@@ -83,6 +84,12 @@ def main(argv: list[str] | None = None) -> None:
     print("WROTE", path)
 
     path = plot_exchange_flux(
+        traj, args.outdir, prefix=args.prefix, label=args.label,
+        exchange_interval=args.exchange_interval, time_unit=args.time_unit,
+    )
+    print("WROTE", path)
+
+    path = plot_replica_flow(
         traj, args.outdir, prefix=args.prefix, label=args.label,
         exchange_interval=args.exchange_interval, time_unit=args.time_unit,
     )

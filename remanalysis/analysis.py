@@ -33,6 +33,35 @@ class FluxResult:
     exchange_interval: float  #: time between exchange attempts
 
 
+@dataclass
+class ReplicaFlow:
+    """Trebst-Troyer replica-flow (feedback-optimized parallel tempering).
+
+    Walkers are labeled by the last endpoint they touched (``up`` after the
+    bottom window, ``down`` after the top). ``f_up`` is the steady-state
+    fraction of up-movers per window and should decrease monotonically from 1
+    to 0; a steep local drop marks a diffusion bottleneck. Because exactly one
+    walker occupies each window at every step, occupancy is uniform, so the
+    local diffusivity reduces to ``D ~ 1/(f_up[i] - f_up[i+1])`` and the
+    optimal window density to ``~ sqrt(f_up[i] - f_up[i+1])``.
+    """
+
+    f_up: np.ndarray  #: fraction of up-moving occupancy per window
+    n_up: np.ndarray  #: up-labeled frames per window
+    n_down: np.ndarray  #: down-labeled frames per window
+    labeled_fraction: float  #: fraction of frames that carried a direction label
+    boundaries: np.ndarray  #: lower window index ``i`` of each boundary ``(i, i+1)``
+    f_drop: np.ndarray  #: ``f_up[i] - f_up[i+1]`` per boundary
+    up_current: np.ndarray  #: net up-labeled current per boundary, per unit time
+    mean_current: float  #: up_current averaged over boundaries
+    diffusivity: np.ndarray  #: relative ``D ~ 1/f_drop`` per boundary (mean 1)
+    optimal_density: np.ndarray  #: suggested relative window density (mean 1)
+    round_trips: int  #: completed end-to-end round trips, summed over walkers
+    round_trip_rate: float  #: round trips per unit time
+    total_time: float  #: ``n_steps * exchange_interval``
+    exchange_interval: float  #: time between exchange attempts
+
+
 def n_windows(traj: np.ndarray) -> int:
     return traj.shape[1]
 
@@ -214,6 +243,95 @@ def exchange_flux(traj: np.ndarray, exchange_interval: float = 1.0) -> FluxResul
         residence=residence,
         k_up=k_up,
         k_down=k_down,
+        total_time=total_time,
+        exchange_interval=exchange_interval,
+    )
+
+
+def direction_labels(traj: np.ndarray) -> np.ndarray:
+    """Label each walker frame by the last endpoint touched.
+
+    Returns an integer array shaped like ``traj``: ``+1`` after the bottom
+    window (moving up), ``-1`` after the top window (moving down), and ``0``
+    before either endpoint has been reached.
+    """
+    nw = n_windows(traj)
+    event = np.zeros(traj.shape, dtype=int)
+    event[traj == 1] = 1
+    event[traj == nw] = -1
+
+    rows = np.arange(traj.shape[0])[:, None]
+    last_event_row = np.where(event != 0, rows, -1)
+    last_event_row = np.maximum.accumulate(last_event_row, axis=0)
+    valid = last_event_row >= 0
+
+    cols = np.arange(traj.shape[1])[None, :]
+    label = event[np.where(valid, last_event_row, 0), cols]
+    label[~valid] = 0
+    return label
+
+
+def replica_flow(traj: np.ndarray, exchange_interval: float = 1.0) -> ReplicaFlow:
+    """Trebst-Troyer replica-flow analysis of a walker trajectory.
+
+    See :class:`ReplicaFlow` for the definitions and the returned fields.
+
+    Parameters
+    ----------
+    traj
+        Trajectory of shape ``(n_steps + 1, n_windows)``.
+    exchange_interval
+        Time between exchange attempts; sets the units of the current and
+        round-trip rate (per attempt when ``1.0``).
+    """
+    nw = n_windows(traj)
+    label = direction_labels(traj)
+
+    up_pos = traj[label == 1]
+    down_pos = traj[label == -1]
+    n_up = np.bincount(up_pos - 1, minlength=nw).astype(float)
+    n_down = np.bincount(down_pos - 1, minlength=nw).astype(float)
+    labeled = n_up + n_down
+    with np.errstate(invalid="ignore", divide="ignore"):
+        f_up = np.where(labeled > 0, n_up / labeled, np.nan)
+
+    boundaries = np.arange(1, nw)
+    f_drop = f_up[:-1] - f_up[1:]
+
+    # Net current of up-labeled walkers across each boundary.
+    origin = traj[:-1]
+    steps = np.diff(traj, axis=0)
+    up_label = label[:-1] == 1
+    n_steps = origin.shape[0]
+    total_time = n_steps * exchange_interval
+
+    up_counts = np.bincount(origin[(steps == 1) & up_label] - 1, minlength=nw).astype(float)
+    down_counts = np.bincount(origin[(steps == -1) & up_label] - 1, minlength=nw).astype(float)
+    up_current = (up_counts[:-1] - down_counts[1:]) / total_time
+    mean_current = float(np.mean(up_current))
+
+    # Uniform occupancy -> D ~ 1/f_drop, optimal density ~ sqrt(f_drop).
+    pos_drop = np.clip(f_drop, 1e-9, None)
+    diffusivity = 1.0 / pos_drop
+    diffusivity /= np.mean(diffusivity)
+    optimal_density = np.sqrt(pos_drop)
+    optimal_density /= np.mean(optimal_density)
+
+    round_trips = int(sum(roundtrip_count(traj[:, k], nw) for k in range(nw)))
+
+    return ReplicaFlow(
+        f_up=f_up,
+        n_up=n_up,
+        n_down=n_down,
+        labeled_fraction=float(np.mean(label != 0)),
+        boundaries=boundaries,
+        f_drop=f_drop,
+        up_current=up_current,
+        mean_current=mean_current,
+        diffusivity=diffusivity,
+        optimal_density=optimal_density,
+        round_trips=round_trips,
+        round_trip_rate=round_trips / total_time,
         total_time=total_time,
         exchange_interval=exchange_interval,
     )
