@@ -77,7 +77,9 @@ drift `k_up - k_down` (blue = the walker tends to climb out of that window, red
 only down) are excluded when setting the color scale so interior structure stays
 visible; cells below `--min-residence` are greyed out. Unlike the acceptance
 heatmap, this exposes each walker's directional kinetics — bottlenecks show up
-as a red wall where walkers get pushed back.
+as a red wall where walkers get pushed back. `--drift-gamma` (default 2.5) sets
+the color sensitivity: higher values widen the neutral white center so only
+strong drifts show color (1.0 is a plain linear scale).
 
 ### Convergence and traversal times
 

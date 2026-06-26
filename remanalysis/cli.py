@@ -70,6 +70,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="min residence before a (walker, window) net-drift cell is shown "
         "(default: 10)",
     )
+    parser.add_argument(
+        "--drift-gamma", type=float, default=2.5,
+        help="net-drift color sensitivity; >1 widens the white center so only "
+        "strong drifts show color (default: 2.5)",
+    )
     return parser
 
 
@@ -123,7 +128,7 @@ def main(argv: list[str] | None = None) -> None:
 
     path = plot_walker_net_drift(
         traj, args.outdir, prefix=args.prefix, label=args.label,
-        min_residence=args.min_residence,
+        min_residence=args.min_residence, gamma=args.drift_gamma,
         exchange_interval=args.exchange_interval, time_unit=args.time_unit,
     )
     print("WROTE", path)

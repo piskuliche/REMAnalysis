@@ -14,12 +14,34 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
+from matplotlib import colors as mcolors  # noqa: E402
 
 from . import analysis  # noqa: E402
 
 
 def _title(label: str, text: str) -> str:
     return f"{label}: {text}" if label else text
+
+
+def _symmetric_gamma_norm(vabs: float, gamma: float) -> mcolors.Normalize:
+    """Diverging norm on ``[-vabs, vabs]`` that widens the white center.
+
+    ``gamma == 1`` is the usual linear symmetric scale; ``gamma > 1`` compresses
+    small magnitudes toward the center (a bigger neutral band), leaving the
+    extremes saturated.
+    """
+    if gamma == 1.0:
+        return mcolors.Normalize(vmin=-vabs, vmax=vabs)
+
+    def forward(x):
+        t = np.clip(np.asarray(x, dtype=float) / vabs, -1.0, 1.0)
+        return 0.5 + 0.5 * np.sign(t) * np.abs(t) ** gamma
+
+    def inverse(y):
+        s = np.asarray(y, dtype=float) - 0.5
+        return vabs * np.sign(s) * np.abs(2.0 * s) ** (1.0 / gamma)
+
+    return mcolors.FuncNorm((forward, inverse), vmin=-vabs, vmax=vabs)
 
 
 def plot_msd_curves(
@@ -520,6 +542,7 @@ def plot_walker_net_drift(
     prefix: str = "walker",
     label: str = "",
     min_residence: int = 10,
+    gamma: float = 2.5,
     exchange_interval: float = 1.0,
     time_unit: str = "attempt",
 ) -> Path:
@@ -529,6 +552,8 @@ def plot_walker_net_drift(
     (red) that it tends to fall. The color scale is set from the interior
     windows so the reflecting endpoints (window 1 can only go up, the top only
     down) do not dominate. Cells below ``min_residence`` are greyed out.
+    ``gamma`` controls the width of the neutral white band (1 = linear, larger =
+    wider white center, so only strong drifts show color).
     """
     drift, _, _, residence = analysis.walker_rate_constants(
         traj, exchange_interval=exchange_interval
@@ -547,7 +572,7 @@ def plot_walker_net_drift(
     cmap.set_bad("0.8")
     im = ax.imshow(
         display, aspect="auto", origin="lower", interpolation="nearest",
-        cmap=cmap, vmin=-vabs, vmax=vabs,
+        cmap=cmap, norm=_symmetric_gamma_norm(vabs, gamma),
         extent=(0.5, nw + 0.5, 0.5, nw + 0.5),
     )
     ax.set_title(_title(label, "Per-Walker Net Drift  $k_{up}-k_{down}$"))
