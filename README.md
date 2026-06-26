@@ -69,6 +69,16 @@ should be added, following feedback-optimized parallel tempering). The console
 prints the round-trip count/rate, labeled fraction, and mean up-current; pass
 `--exchange-interval`/`--time-unit` for physical rate units.
 
+### Per-walker net drift
+
+`..._walker_net_drift.png` is a walker × window heatmap of the per-walker net
+drift `k_up - k_down` (blue = the walker tends to climb out of that window, red
+= tends to fall). The reflecting endpoints (window 1 can only go up, the top
+only down) are excluded when setting the color scale so interior structure stays
+visible; cells below `--min-residence` are greyed out. Unlike the acceptance
+heatmap, this exposes each walker's directional kinetics — bottlenecks show up
+as a red wall where walkers get pushed back.
+
 ### Convergence and traversal times
 
 `..._convergence.png` splits the run into `--blocks` contiguous blocks (default

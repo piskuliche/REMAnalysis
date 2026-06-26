@@ -15,6 +15,7 @@ from .plotting import (
     plot_lag_conditioned_comparison,
     plot_replica_flow,
     plot_roundtrip_time_distribution,
+    plot_walker_net_drift,
 )
 from .report import write_summary
 
@@ -64,6 +65,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--blocks", type=int, default=2,
         help="number of blocks for the convergence check (default: 2)",
     )
+    parser.add_argument(
+        "--min-residence", type=int, default=10,
+        help="min residence before a (walker, window) net-drift cell is shown "
+        "(default: 10)",
+    )
     return parser
 
 
@@ -111,6 +117,13 @@ def main(argv: list[str] | None = None) -> None:
 
     path = plot_roundtrip_time_distribution(
         traj, args.outdir, prefix=args.prefix, label=args.label,
+        exchange_interval=args.exchange_interval, time_unit=args.time_unit,
+    )
+    print("WROTE", path)
+
+    path = plot_walker_net_drift(
+        traj, args.outdir, prefix=args.prefix, label=args.label,
+        min_residence=args.min_residence,
         exchange_interval=args.exchange_interval, time_unit=args.time_unit,
     )
     print("WROTE", path)

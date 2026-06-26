@@ -396,6 +396,42 @@ def replica_flow(traj: np.ndarray, exchange_interval: float = 1.0) -> ReplicaFlo
     )
 
 
+def walker_rate_constants(
+    traj: np.ndarray, exchange_interval: float = 1.0
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Per-walker exchange rate constants and net drift.
+
+    For each ``(walker, window)`` cell, counts the walker's upward/downward
+    moves out of that window and divides by its residence there, giving the
+    first-order rate constants and their difference (the net drift). All arrays
+    are ``(n_walkers, n_windows)`` indexed ``[walker, window - 1]``; row ``k`` is
+    the walker that started in window ``k + 1``. Cells the walker never occupied
+    are ``nan``.
+
+    Returns ``(drift, k_up, k_down, residence)`` where
+    ``drift = k_up - k_down``.
+    """
+    nw = n_windows(traj)
+    origin = traj[:-1]
+    steps = np.diff(traj, axis=0)
+    cols = np.broadcast_to(np.arange(nw), origin.shape)
+
+    residence = np.zeros((nw, nw))
+    up = np.zeros((nw, nw))
+    down = np.zeros((nw, nw))
+    np.add.at(residence, (cols.ravel(), origin.ravel() - 1), 1.0)
+    tu, ku = np.where(steps == 1)
+    np.add.at(up, (ku, origin[tu, ku] - 1), 1.0)
+    td, kd = np.where(steps == -1)
+    np.add.at(down, (kd, origin[td, kd] - 1), 1.0)
+
+    with np.errstate(invalid="ignore", divide="ignore"):
+        k_up = np.where(residence > 0, up / residence / exchange_interval, np.nan)
+        k_down = np.where(residence > 0, down / residence / exchange_interval, np.nan)
+    drift = k_up - k_down
+    return drift, k_up, k_down, residence
+
+
 def conditioned_profile_after_hit(
     traj: np.ndarray,
     start_window: int,

@@ -9,10 +9,13 @@ dist/
 .venv/
 venv/
 
-# generated figures and movies
+# generated analysis outputs
 *.png
 *.mp4
 *.gif
+*_summary.json
+*_per_window.csv
+out_plot/
 
 # logs and data archives
 *.log
